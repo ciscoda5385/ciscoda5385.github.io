@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>라온의 유튜브 검색기</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --text-color: #e0e0e0;
+            --accent-color: #3f8dbf;
+            --secondary-bg: #2d2d2d;
+            --border-color: #404040;
+            --input-bg: #333;
+            --success-color: #2da44e;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 1.5rem;
+            color: #4ade80;
+            /* Bright Green */
+            text-shadow: 0 0 10px rgba(74, 222, 128, 0.3);
+        }
+
+        /* Setup Section */
+        .setup-bar {
+            background: var(--secondary-bg);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+            color: #4ade80;
+            /* Bright Green */
+        }
+
+        input[type="password"],
+        input[type="text"],
+        textarea,
+        select {
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        button.secondary {
+            background-color: #555;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 2px;
+            margin-bottom: 15px;
+        }
+
+        .tab-btn {
+            background: var(--secondary-bg);
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            border-radius: 4px 4px 0 0;
+            color: #888;
+        }
+
+        .tab-btn.active {
+            background: var(--accent-color);
+            color: white;
+            font-weight: bold;
+        }
+
+        /* Tab Content */
+        .tab-content {
+            display: none;
+            background: var(--secondary-bg);
+            padding: 20px;
+            border-radius: 0 4px 4px 4px;
+            margin-bottom: 20px;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .control-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            align-items: end;
+        }
+
+        .control-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .control-item label {
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+
+        /* Results Table */
+        .results-container {
+            flex-grow: 1;
+            overflow: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            position: relative;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background-color: #333;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        tr:hover {
+            background-color: #383838;
+            cursor: pointer;
+        }
+
+        tr.selected {
+            background-color: #3e4e5e;
+        }
+
+        a.move-btn {
+            background-color: var(--success-color);
+            color: white;
+            text-decoration: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+
+        /* Thumbnail in List */
+        .list-thumb-cell {
+            position: relative;
+        }
+
+        .list-thumb {
+            width: 80px;
+            height: 45px;
+            object-fit: cover;
+            border-radius: 4px;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s;
+            cursor: pointer;
+            z-index: 1;
+        }
+
+        .list-thumb:hover {
+            transform: scale(3.5);
+            z-index: 1000;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+            position: absolute;
+            right: 0;
+            /* Align to right so it expands leftwards if at edge, or adjust as needed */
+            top: -50%;
+        }
+
+        /* Thumbnail Preview */
+        .preview-area {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 240px;
+            background: #000;
+            border: 2px solid var(--accent-color);
+            border-radius: 8px;
+            overflow: hidden;
+            display: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+        }
+
+        .preview-area img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .preview-caption {
+            padding: 8px;
+            font-size: 0.8rem;
+            text-align: center;
+        }
+
+        /* API Quota Widget */
+        .quota-card {
+            background: var(--secondary-bg);
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin: 0 20px;
+        }
+
+        .quota-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .quota-title {
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #4ade80;
+            /* Bright Green */
+            margin-bottom: 3px;
+        }
+
+        .quota-value {
+            font-weight: bold;
+            font-family: monospace;
+            font-size: 1.1rem;
+            color: #facc15;
+            /* Bright Yellow */
+            text-shadow: 0 0 5px rgba(250, 204, 21, 0.3);
+        }
+
+        .quota-bar-bg {
+            width: 150px;
+            height: 8px;
+            background: #444;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .quota-bar-fill {
+            height: 100%;
+            background: var(--success-color);
+            width: 0%;
+            transition: width 0.5s;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header-row" style="display:flex; justify-content:space-between; align-items:center;">
+        <h1>라온의 유튜브 검색기</h1>
+
+        <!-- Quota Widget -->
+        <div class="quota-card">
+            <div class="quota-info">
+                <span class="quota-title">API 일일 할당량</span>
+                <span class="quota-value" id="quotaText">0 / 10,000</span>
+            </div>
+            <div class="quota-bar-bg">
+                <div class="quota-bar-fill" id="quotaBar"></div>
+            </div>
+            <div style="font-size: 0.8rem; color: #ccc; margin-left: auto;">
+                재설정: UTC 00:00
+            </div>
+        </div>
+
+        <div class="setup-bar" style="margin-bottom: 0;">
+            <label for="api-key">API Key:</label>
+            <input type="password" id="api-key" placeholder="YouTube Data API Key 입력" style="width: 250px;">
+        </div>
+    </div>
+
+    <!-- Tabs Header -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('tab-channels')">채널 모니터</button>
+        <button class="tab-btn" onclick="switchTab('tab-keyword')">키워드 검색</button>
+        <button class="tab-btn" onclick="switchTab('tab-trends')">핫트렌드</button>
+    </div>
+
+    <!-- Tab 1: Channel Monitor -->
+    <div id="tab-channels" class="tab-content active">
+        <div class="control-grid" style="grid-template-columns: 2fr 1fr 1fr 1fr; gap: 15px;">
+            <!-- Column 1: Channel List -->
+            <div class="control-item" style="grid-row: span 3;">
+                <label>채널 목록 (줄바꿈 구분)</label>
+                <textarea id="channel-list" rows="10" placeholder="침착맨&#10;슈카월드"
+                    style="height: 100%; box-sizing: border-box;"></textarea>
+            </div>
+
+            <!-- Column 2 -->
+            <div class="control-item">
+                <label>기간</label>
+                <select id="ch-period">
+                    <option value="7">1주</option>
+                    <option value="14" selected>2주</option>
+                    <option value="30">1개월</option>
+                    <option value="90">3개월</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>길이</label>
+                <select id="ch-duration">
+                    <option value="any">전체</option>
+                    <option value="short">쇼츠 (< 4분)</option>
+                    <option value="medium">중간 (4~20분)</option>
+                    <option value="long">김 (> 20분)</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>최소 조회수</label>
+                <select id="ch-min-views">
+                    <option value="0">미적용</option>
+                    <option value="10000">1만+</option>
+                    <option value="50000">5만+</option>
+                    <option value="100000">10만+</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>채널당 최대 검색수</label>
+                <select id="ch-max-per-channel">
+                    <option value="5">5개</option>
+                    <option value="10">10개</option>
+                    <option value="20">20개</option>
+                    <option value="50" selected>50개</option>
+                    <option value="0">미제한(최대 50)</option>
+                </select>
+            </div>
+
+            <!-- Column 3 -->
+            <div class="control-item">
+                <label>썸네일 크기(프리뷰)</label>
+                <select id="ch-thumb-size">
+                    <option value="default">Default</option>
+                    <option value="mq">Medium</option>
+                    <option value="hq" selected>High</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>정렬 기준</label>
+                <select id="ch-sort">
+                    <option value="date">날짜</option>
+                    <option value="viewCount">조회수</option>
+                    <option value="subscriberCount">구독자</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>정렬 순서</label>
+                <select id="ch-order">
+                    <option value="desc">내림차순</option>
+                    <option value="asc">오름차순</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>최소 시간당 조회수</label>
+                <select id="ch-min-vph">
+                    <option value="0">미적용</option>
+                    <option value="100">100+</option>
+                    <option value="500">500+</option>
+                    <option value="1000">1000+</option>
+                </select>
+            </div>
+
+            <!-- Column 4 (Buttons) -->
+            <div class="control-item" style="grid-row: span 3; justify-content: start; gap: 10px;">
+                <button onclick="runChannelSearch()" style="height: 50px; font-weight: bold;">검색 실행</button>
+                <button class="secondary" onclick="exportToCSV()" style="height: 50px;">CSV 저장</button>
+                <button class="secondary" onclick="alert('준비중입니다.')"
+                    style="height: 50px; background-color: #444;">진단</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 2: Keyword Search -->
+    <div id="tab-keyword" class="tab-content">
+        <div class="control-grid" style="grid-template-columns: repeat(4, 1fr); gap: 15px;">
+            <!-- Row 1 -->
+            <div class="control-item" style="grid-column: span 3;">
+                <label>메인 키워드</label>
+                <input type="text" id="kw-query" placeholder="예: 시니어 사연 고부갈등">
+            </div>
+            <div class="control-item">
+                <label>국가</label>
+                <select id="kw-country">
+                    <option value="KR" selected>대한민국 (KR)</option>
+                    <option value="US">미국 (US)</option>
+                    <option value="JP">일본 (JP)</option>
+                </select>
+            </div>
+
+            <!-- Row 2 -->
+            <div class="control-item">
+                <label>영상 길이</label>
+                <select id="kw-duration">
+                    <option value="any">전체</option>
+                    <option value="short">쇼츠 (< 4분)</option>
+                    <option value="medium">중간 (4~20분)</option>
+                    <option value="long" selected>김 (> 20분)</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>최소 조회수</label>
+                <input type="number" id="kw-min-views" value="10000">
+            </div>
+            <div class="control-item">
+                <label>최대 구독자 수</label>
+                <input type="number" id="kw-max-subs" placeholder="예: 100000">
+            </div>
+            <div class="control-item">
+                <label>최소 시간당 조회수 🔥</label>
+                <input type="number" id="kw-min-vph" placeholder="예: 100">
+            </div>
+
+            <!-- Row 3 -->
+            <div class="control-item">
+                <label>시작 날짜</label>
+                <input type="date" id="kw-date-start">
+            </div>
+            <div class="control-item">
+                <label>종료 날짜</label>
+                <input type="date" id="kw-date-end">
+            </div>
+            <div class="control-item">
+                <label>최대 검색 수</label>
+                <input type="number" id="kw-max-results" value="50">
+            </div>
+            <div class="control-item" style="display:flex; gap:5px;">
+                <div style="flex:1;">
+                    <label>정렬 기준</label>
+                    <select id="kw-sort" style="width:100%">
+                        <option value="viewCount">조회수</option>
+                        <option value="date">날짜</option>
+                        <option value="relevance">관련성</option>
+                    </select>
+                </div>
+                <div style="flex:1;">
+                    <label> </label>
+                    <select id="kw-order" style="width:100%">
+                        <option value="desc">내림차순</option>
+                        <option value="asc">오름차순</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Row 4 (Buttons) -->
+            <div class="control-item"
+                style="grid-column: span 4; display:flex; gap: 10px; justify-content: flex-end; margin-top: 10px;">
+                <button onclick="runKeywordSearch()">검색 실행</button>
+                <button class="secondary" onclick="exportToCSV()">CSV 저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 3: Trends (Hot Trends) -->
+    <div id="tab-trends" class="tab-content">
+        <div class="control-grid" style="grid-template-columns: repeat(4, 1fr); gap: 15px;">
+            <!-- Row 1 -->
+            <div class="control-item">
+                <label>국가코드 (KR/US 등)</label>
+                <input type="text" id="tr-country" value="KR" placeholder="KR">
+            </div>
+
+            <div class="control-item"
+                style="grid-column: span 3; display: flex; flex-direction: row; gap: 10px; align-items: flex-end;">
+                <div style="flex: 0 0 auto;">
+                    <label>기간</label>
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <input type="date" id="tr-date-start">
+                        <span>~</span>
+                        <input type="date" id="tr-date-end">
+                    </div>
+                </div>
+                <button class="secondary" onclick="setTrendPeriod(7)" style="height:35px; padding: 0 10px;">최근
+                    1주</button>
+                <button class="secondary" onclick="setTrendPeriod(14)" style="height:35px; padding: 0 10px;">최근
+                    2주</button>
+            </div>
+
+            <!-- Row 2 -->
+            <div class="control-item">
+                <label>길이</label>
+                <select id="tr-duration">
+                    <option value="any">전체</option>
+                    <option value="short">쇼츠 (< 4분)</option>
+                    <option value="medium">중간 (4~20분)</option>
+                    <option value="long">김 (> 20분)</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>썸네일 크기(프리뷰)</label>
+                <select id="tr-thumb-size">
+                    <option value="default">Default</option>
+                    <option value="mq">Medium</option>
+                    <option value="hq" selected>High</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>최소 조회수</label>
+                <select id="tr-min-views">
+                    <option value="0">미적용</option>
+                    <option value="10000">1만+</option>
+                    <option value="100000">10만+</option>
+                    <option value="1000000">100만+</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>구독자 상한</label>
+                <select id="tr-max-subs">
+                    <option value="0">미적용</option>
+                    <option value="100000">10만 미만</option>
+                    <option value="500000">50만 미만</option>
+                    <option value="1000000">100만 미만</option>
+                </select>
+            </div>
+
+            <!-- Row 3 -->
+            <div class="control-item">
+                <label>최대 개수</label>
+                <select id="tr-max-results">
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50" selected>50</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <label>카테고리</label>
+                <select id="tr-category">
+                    <option value="">전체</option>
+                    <option value="1">영화/애니 (1)</option>
+                    <option value="2">자동차 (2)</option>
+                    <option value="10">음악 (10)</option>
+                    <option value="15">동물 (15)</option>
+                    <option value="17">스포츠 (17)</option>
+                    <option value="19">여행 (19)</option>
+                    <option value="20">게임 (20)</option>
+                    <option value="22">인물/블로그 (22)</option>
+                    <option value="23">코미디 (23)</option>
+                    <option value="24">엔터테인먼트 (24)</option>
+                    <option value="25">뉴스/정치 (25)</option>
+                    <option value="26">노하우/스타일 (26)</option>
+                    <option value="27">교육 (27)</option>
+                    <option value="28">과학기술 (28)</option>
+                </select>
+            </div>
+            <div class="control-item">
+                <div style="display:flex; gap:5px;">
+                    <div style="flex:1;">
+                        <label>정렬 기준</label>
+                        <!-- For search trend, viewCount is typical. But logic can support others. -->
+                        <select id="tr-sort" style="width:100%">
+                            <option value="viewCount" selected>조회수</option>
+                            <option value="date">날짜</option>
+                            <option value="rating">평점</option>
+                        </select>
+                    </div>
+                    <div style="flex:1;">
+                        <label>순서</label>
+                        <select id="tr-order" style="width:100%">
+                            <option value="desc">내림차순</option>
+                            <option value="asc">오름차순</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="control-item">
+                <label>최소 시간당 조회수</label>
+                <select id="tr-min-vph">
+                    <option value="0">미적용</option>
+                    <option value="100">100+</option>
+                    <option value="500">500+</option>
+                    <option value="1000">1000+</option>
+                </select>
+            </div>
+
+            <!-- Row 4 Buttons -->
+            <div class="control-item"
+                style="grid-column: span 4; display:flex; gap: 10px; justify-content: flex-end; margin-top: 10px;">
+                <button onclick="runTrendSearch()"
+                    style="height: 50px; font-weight: bold; background-color: #2da44e;">검색 실행</button>
+                <button class="secondary" onclick="exportToCSV()" style="height: 50px;">CSV 저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Table -->
+    <div class="results-container">
+        <div id="result-count" style="padding: 10px; font-weight: bold; color: #FFD700;"></div>
+        <table id="result-table">
+            <thead>
+                <tr>
+                    <th style="width: 30%; cursor: pointer;" onclick="sortTable('title')">제목</th>
+                    <th style="width: 15%; cursor: pointer;" onclick="sortTable('channel')">채널명</th>
+                    <th style="width: 10%; cursor: pointer;" onclick="sortTable('subsRaw')">구독자</th>
+                    <th style="width: 10%; cursor: pointer;" onclick="sortTable('date')">게시일</th>
+                    <th style="width: 10%; cursor: pointer;" onclick="sortTable('views')">조회수</th>
+                    <th style="width: 10%; cursor: pointer;" onclick="sortTable('viewsPerHour')">시간당</th>
+                    <th style="width: 8%; cursor: pointer;" onclick="sortTable('durationSec')">길이</th>
+                    <th style="width: 10%;">썸네일</th>
+                    <th style="width: 7%;">이동</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Data rows will go here -->
+            </tbody>
+        </table>
+        <div id="status-msg" style="padding: 20px; text-align: center; color: #888;">데이터가 없습니다.</div>
+    </div>
+
+    <!-- Thumbnail Preview Overlay -->
+    <div id="preview-box" class="preview-area">
+        <img id="preview-img" src="" alt="Thumbnail">
+        <div id="preview-text" class="preview-caption"></div>
+    </div>
+
+    <script>
+        // --- Global State ---
+        let currentData = [];
+        let currentSort = { key: null, dir: 'asc' };
+
+        // --- Quota Logic ---
+        const QUOTA_LIMIT = 10000;
+        let quotaUsed = 0;
+        const quotaText = document.getElementById('quotaText');
+        const quotaBar = document.getElementById('quotaBar');
+
+        function loadQuota() {
+            const stored = localStorage.getItem('youtube_quota_v1');
+            if (stored) {
+                try {
+                    const data = JSON.parse(stored);
+                    const today = new Date().toISOString().split('T')[0];
+                    if (data.date === today) {
+                        quotaUsed = data.used || 0;
+                    } else {
+                        quotaUsed = 0;
+                    }
+                } catch (e) { quotaUsed = 0; }
+            }
+            updateQuotaUI();
+        }
+
+        function addQuota(amount) {
+            quotaUsed += amount;
+            const today = new Date().toISOString().split('T')[0];
+            localStorage.setItem('youtube_quota_v1', JSON.stringify({
+                date: today,
+                used: quotaUsed
+            }));
+            updateQuotaUI();
+        }
+
+        function updateQuotaUI() {
+            const percent = Math.min((quotaUsed / QUOTA_LIMIT) * 100, 100);
+            quotaText.textContent = `${quotaUsed.toLocaleString()} / ${QUOTA_LIMIT.toLocaleString()}`;
+            quotaBar.style.width = `${percent}%`;
+
+            if (percent > 90) {
+                quotaBar.style.backgroundColor = '#ef4444';
+            } else if (percent > 75) {
+                quotaBar.style.backgroundColor = '#f59e0b';
+            } else {
+                quotaBar.style.backgroundColor = 'var(--success-color)';
+            }
+        }
+
+        loadQuota(); // Init
+
+        // --- Tab Switching ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+
+            document.getElementById(tabId).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // --- Logic: Sorting ---
+        function sortTable(key) {
+            if (!currentData || currentData.length === 0) return;
+
+            // Toggle direction if same key
+            if (currentSort.key === key) {
+                currentSort.dir = currentSort.dir === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSort.key = key;
+                currentSort.dir = 'desc'; // Default desccending for new sorts (usually numbers)
+            }
+
+            // Exception: Title/Channel default Asc
+            if (key === 'title' || key === 'channel' || key === 'date') {
+                if (currentSort.key !== key) currentSort.dir = 'asc';
+            }
+            // But if it was already selected code above handles toggle. 
+            // Better: reset rule.
+
+            // Re-sort
+            currentData.sort((a, b) => {
+                let valA = a[key];
+                let valB = b[key];
+
+                if (typeof valA === 'string') valA = valA.toLowerCase();
+                if (typeof valB === 'string') valB = valB.toLowerCase();
+
+                if (valA < valB) return currentSort.dir === 'asc' ? -1 : 1;
+                if (valA > valB) return currentSort.dir === 'asc' ? 1 : -1;
+                return 0;
+            });
+
+            renderTable(currentData);
+            updateSortHeaderUI(key, currentSort.dir);
+        }
+
+        function updateSortHeaderUI(key, dir) {
+            // Optional: Add visual arrow? For now just re-render is fine.
+            // We could add simple text arrow if user wants clear indicator.
+            const ths = document.querySelectorAll('#result-table th');
+            ths.forEach(th => {
+                th.textContent = th.textContent.replace(' ▲', '').replace(' ▼', '');
+                if (th.getAttribute('onclick') && th.getAttribute('onclick').includes(`'${key}'`)) {
+                    th.textContent += (dir === 'asc' ? ' ▲' : ' ▼');
+                }
+            });
+        }
+
+        // --- Helpers ---
+        function getApiKey() {
+            const key = document.getElementById('api-key').value.trim();
+            if (!key) {
+                alert("API Key를 입력해주세요!");
+                return null;
+            }
+            return key;
+        }
+
+        function showStatus(msg) {
+            const tbody = document.querySelector('#result-table tbody');
+            tbody.innerHTML = '';
+            document.getElementById('status-msg').textContent = msg;
+            document.getElementById('status-msg').style.display = 'block';
+        }
+
+        function clearStatus() {
+            document.getElementById('status-msg').style.display = 'none';
+            document.querySelector('#result-table tbody').innerHTML = '';
+            currentData = [];
+        }
+
+        function renderTable(data) {
+            clearStatus();
+            currentData = data;
+            const tbody = document.querySelector('#result-table tbody');
+            const countDiv = document.getElementById('result-count');
+
+            if (data.length === 0) {
+                showStatus("검색 결과가 없습니다.");
+                countDiv.textContent = '';
+                return;
+            }
+
+            countDiv.textContent = `총 검색 동영상: ${data.length}개`;
+
+            data.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                <td>${item.title}</td>
+                <td>${item.channel}</td>
+                <td>${item.subsFormatted || 'N/A'}</td>
+                <td>${item.date}</td>
+                <td>${Number(item.views).toLocaleString()}</td>
+                <td>${Number(item.viewsPerHour).toLocaleString()}</td>
+                <td>${item.duration}</td>
+                <td class="list-thumb-cell">
+                    <img src="${item.thumbnail}" class="list-thumb" loading="lazy" alt="thumb">
+                </td>
+                <td><a href="${item.link}" target="_blank" class="move-btn">이동</a></td>
+            `;
+
+                // Row Click for Selection (keep existing logic but maybe prevent if clicking thumb?)
+                tr.addEventListener('click', (e) => {
+                    if (e.target.tagName === 'IMG' || e.target.tagName === 'A') return;
+                    document.querySelectorAll('tr').forEach(r => r.classList.remove('selected'));
+                    tr.classList.add('selected');
+                    // showThumbnail(item.thumbnail, item.title); // Preview box no longer primary focus? Keep it.
+                });
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        function showThumbnail(url, title) {
+            const box = document.getElementById('preview-box');
+            const img = document.getElementById('preview-img');
+            const txt = document.getElementById('preview-text');
+
+            if (url) {
+                img.src = url;
+                txt.textContent = title.length > 20 ? title.substring(0, 20) + '...' : title;
+                box.style.display = 'block';
+            } else {
+                box.style.display = 'none';
+            }
+        }
+
+        // --- Logic: Keyword Search ---
+        async function runKeywordSearch() {
+            const key = getApiKey();
+            if (!key) return;
+
+            // Inputs
+            const query = document.getElementById('kw-query').value.trim();
+            const country = document.getElementById('kw-country').value;
+            const duration = document.getElementById('kw-duration').value;
+            const minViews = parseInt(document.getElementById('kw-min-views').value || 0);
+            const maxSubs = parseInt(document.getElementById('kw-max-subs').value || 0);
+            const minVph = parseInt(document.getElementById('kw-min-vph').value || 0);
+            const startDate = document.getElementById('kw-date-start').value;
+            const endDate = document.getElementById('kw-date-end').value;
+            const maxResults = document.getElementById('kw-max-results').value || 50;
+            const sort = document.getElementById('kw-sort').value;
+
+            if (!query) {
+                alert("검색어를 입력하세요.");
+                return;
+            }
+
+            showStatus("검색 중입니다...");
+
+            try {
+                // 1. Build Search API Query
+                addQuota(100); // Search cost
+                let searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(query)}&type=video&maxResults=${maxResults}&key=${key}`;
+
+                if (country) searchUrl += `&regionCode=${country}`;
+                if (duration && duration !== 'any') searchUrl += `&videoDuration=${duration}`;
+                if (sort) searchUrl += `&order=${sort}`;
+                if (startDate) searchUrl += `&publishedAfter=${new Date(startDate).toISOString()}`;
+                if (endDate) searchUrl += `&publishedBefore=${new Date(endDate).toISOString()}`;
+
+                const searchRes = await fetch(searchUrl).then(r => r.json());
+                if (!searchRes.items) throw new Error("API 호출 실패 (Search)");
+                if (searchRes.items.length === 0) {
+                    showStatus("검색 결과가 없습니다.");
+                    return;
+                }
+
+                // 2. Extract Video IDs and Channel IDs
+                const videoIds = searchRes.items.map(item => item.id.videoId).join(',');
+                const channelIds = [...new Set(searchRes.items.map(item => item.snippet.channelId))].join(',');
+
+                // 3. Fetch Video Details (Stats)
+                addQuota(1); // Videos.list logic cost (roughly 1 unit, technically depends on # of ids but usually charged per call + parts. Actually list is 1 unit. items part of response)
+                const videosUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${key}`;
+                const videoRes = await fetch(videosUrl).then(r => r.json());
+
+                // 4. Fetch Channel Details (Subscribers)
+                let channelMap = {};
+                if (channelIds) {
+                    addQuota(1); // Channels.list cost
+                    const channelsUrl = `https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${channelIds}&key=${key}`;
+                    const channelRes = await fetch(channelsUrl).then(r => r.json());
+                    if (channelRes.items) {
+                        channelRes.items.forEach(ch => {
+                            channelMap[ch.id] = parseInt(ch.statistics.subscriberCount || 0);
+                        });
+                    }
+                }
+
+                // 5. Process & Filter
+                let processed = videoRes.items.map(item => {
+                    const chId = item.snippet.channelId;
+                    const subs = channelMap[chId] || 0;
+                    return processVideoItem(item, subs);
+                });
+
+                // Client-side Filtering
+                processed = processed.filter(item => {
+                    if (minViews > 0 && item.views < minViews) return false;
+                    if (minVph > 0 && item.viewsPerHour < minVph) return false;
+                    if (maxSubs > 0 && item.subsRaw > maxSubs) return false;
+                    return true;
+                });
+
+                renderTable(processed);
+
+            } catch (e) {
+                console.error(e);
+                showStatus(`오류 발생: ${e.message}`);
+            }
+        }
+
+        // --- Logic: Channel Monitor ---
+        async function runChannelSearch() {
+            const key = getApiKey();
+            if (!key) return;
+
+            // Inputs
+            const channelText = document.getElementById('channel-list').value;
+            const channels = channelText.split('\n').map(s => s.trim()).filter(s => s);
+            const periodDays = parseInt(document.getElementById('ch-period').value);
+            const durationFilter = document.getElementById('ch-duration').value;
+            const minViews = parseInt(document.getElementById('ch-min-views').value);
+            const maxPerChannel = parseInt(document.getElementById('ch-max-per-channel').value);
+            const thumbSize = document.getElementById('ch-thumb-size').value; // default, mq, hq
+            const sortCriteria = document.getElementById('ch-sort').value;
+            const sortOrder = document.getElementById('ch-order').value;
+            const minVph = parseInt(document.getElementById('ch-min-vph').value);
+
+            if (channels.length === 0) {
+                alert("채널명을 입력하세요.");
+                return;
+            }
+
+            showStatus("채널 스캔 중... (시간이 조금 걸릴 수 있습니다)");
+
+            try {
+                let allItems = [];
+                const now = new Date();
+                const periodLimit = new Date();
+                periodLimit.setDate(now.getDate() - periodDays);
+
+                // 1. Resolve Channels & Get Uploads ID (Parallel)
+                // Note: YouTube API quota is precious. We do this sequentially or batched to be safe? 
+                // JS parallel promise.all is fine for speed, but quota limit is 10k/day. 
+                // 1 Search = 100 units. 1 Channel = 1 unit.
+                // Optimally: Search for Channel ID -> Channels List (uploads ID).
+                // "Search" cost is high. If user abuses this list, quota runs out fast.
+                // We'll proceed with linear or Promise.all. Let's do Promise.all for speed.
+
+                const channelProms = channels.map(async (name) => {
+                    try {
+                        // A. Search Channel ID
+                        addQuota(100); // Search cost (Channel search)
+                        const sUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(name)}&maxResults=1&key=${key}`;
+                        const sRes = await fetch(sUrl).then(r => r.json());
+                        if (!sRes.items || !sRes.items.length) return null;
+                        const chId = sRes.items[0].id.channelId;
+
+                        // B. Get Uploads ID & Subs Count
+                        addQuota(1); // Channels.list
+                        const cUrl = `https://www.googleapis.com/youtube/v3/channels?part=contentDetails,statistics&id=${chId}&key=${key}`;
+                        const cRes = await fetch(cUrl).then(r => r.json());
+                        if (!cRes.items) return null;
+                        const uploadsId = cRes.items[0].contentDetails.relatedPlaylists.uploads;
+                        const subsCount = parseInt(cRes.items[0].statistics.subscriberCount || 0);
+
+                        // C. Get Playlist Items
+                        // Cap maxPerChannel to 50 for single API call efficiency (API max is 50). 
+                        // If 0 (unlimited), we still cap at 50 for this demo stability or loop. 
+                        // User prompt said "Max 50" in label, so 50 cap is safe per call.
+                        const limit = (maxPerChannel === 0 || maxPerChannel > 50) ? 50 : maxPerChannel;
+                        addQuota(1); // PlaylistItems.list
+                        const pUrl = `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&playlistId=${uploadsId}&maxResults=${limit}&key=${key}`;
+                        const pRes = await fetch(pUrl).then(r => r.json());
+
+                        return {
+                            subs: subsCount,
+                            items: pRes.items || []
+                        };
+                    } catch (e) {
+                        console.error(`Error processing ${name}:`, e);
+                        return null;
+                    }
+                });
+
+                const results = await Promise.all(channelProms);
+
+                // 2. Collate Valid Video IDs
+                let videoMap = []; // { id, subs }
+                results.forEach(res => {
+                    if (res) {
+                        res.items.forEach(it => {
+                            videoMap.push({
+                                id: it.snippet.resourceId.videoId,
+                                subs: res.subs
+                            });
+                        });
+                    }
+                });
+
+                if (videoMap.length === 0) {
+                    showStatus("검색된 동영상이 없습니다.");
+                    return;
+                }
+
+                // 3. Batch Fetch Video Details (Max 50 per call)
+                let finalProcessed = [];
+                for (let i = 0; i < videoMap.length; i += 50) {
+                    const chunk = videoMap.slice(i, i + 50);
+                    const ids = chunk.map(x => x.id).join(',');
+                    addQuota(1); // Videos.list
+                    const vUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${ids}&key=${key}`;
+                    const vRes = await fetch(vUrl).then(r => r.json());
+
+                    if (vRes.items) {
+                        vRes.items.forEach(item => {
+                            // Find subs for this item (inefficient lookup O(N) but N=50 is small)
+                            // We can use a map if needed, but linear scan of chunk is fine.
+                            const original = chunk.find(c => c.id === item.id);
+                            const p = processVideoItem(item, original ? original.subs : 0);
+                            finalProcessed.push(p);
+                        });
+                    }
+                }
+
+                // 4. Client-side Filtering
+                finalProcessed = finalProcessed.filter(item => {
+                    // Period
+                    const pDate = new Date(item.date); // item.date is YYYY-MM-DD string, new Date works
+                    if (pDate < periodLimit) return false;
+
+                    // Duration
+                    if (durationFilter !== 'any') {
+                        const d = item.durationSec;
+                        if (durationFilter === 'short' && d >= 240) return false; // 4m
+                        if (durationFilter === 'medium' && (d < 240 || d > 1200)) return false; // 4-20m
+                        if (durationFilter === 'long' && d <= 1200) return false; // 20m
+                    }
+
+                    // Min Views
+                    if (minViews > 0 && item.views < minViews) return false;
+
+                    // Min VPH
+                    if (minVph > 0 && item.viewsPerHour < minVph) return false;
+
+                    return true;
+                });
+
+                // 5. Sorting
+                finalProcessed.sort((a, b) => {
+                    let valA = a[sortCriteria];
+                    let valB = b[sortCriteria];
+
+                    // Handle numeric vs string
+                    if (sortCriteria === 'date') {
+                        valA = new Date(a.date);
+                        valB = new Date(b.date);
+                    } else if (sortCriteria === 'subscriberCount') { // Mapped to stats in our obj?
+                        // Wait, processVideoItem maps 'subscriberCount' to 'subsRaw'
+                        valA = a.subsRaw;
+                        valB = b.subsRaw;
+                    }
+                    // viewCount is 'views' in our object
+                    else if (sortCriteria === 'viewCount') {
+                        valA = a.views;
+                        valB = b.views;
+                    }
+
+                    if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
+                    if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
+                    return 0;
+                });
+
+                // 6. Thumbnail Size
+                // We stored standard high res url in item.thumbnail. 
+                // If user selected 'mq' or 'default', we might want to change it.
+                // Typically: high=hqdefault (480x360), medium=mqdefault (320x180), default=default (120x90).
+                // processVideoItem currently uses 'maxres' or 'high'.
+                // Let's refine processVideoItem or adjust here. 
+                // Quick fix: URL string manipulation.
+                if (thumbSize === 'default') {
+                    finalProcessed.forEach(x => x.thumbnail = x.thumbnail.replace('hqdefault', 'default').replace('sddefault', 'default').replace('maxresdefault', 'default'));
+                } else if (thumbSize === 'mq') {
+                    finalProcessed.forEach(x => x.thumbnail = x.thumbnail.replace('hqdefault', 'mqdefault').replace('sddefault', 'mqdefault').replace('maxresdefault', 'mqdefault'));
+                }
+
+                renderTable(finalProcessed);
+
+            } catch (e) {
+                console.error(e);
+                showStatus(`오류 발생: ${e.message}`);
+            }
+        }
+
+        // --- Common: Data Processing ---
+        function parseDuration(duration) {
+            if (!duration) return 0;
+            const matches = duration.match(/PT(\d+H)?(\d+M)?(\d+S)?/);
+            if (!matches) return 0;
+            const hours = (matches[1] ? parseInt(matches[1]) : 0);
+            const minutes = (matches[2] ? parseInt(matches[2]) : 0);
+            const seconds = (matches[3] ? parseInt(matches[3]) : 0);
+            return hours * 3600 + minutes * 60 + seconds;
+        }
+
+        function processVideoItem(item, subscriberCount = 0) {
+            const snippet = item.snippet;
+            const stats = item.statistics;
+            const content = item.contentDetails;
+
+            // Calc Views Per Hour
+            const uploadDate = new Date(snippet.publishedAt);
+            const now = new Date();
+            const hoursDiff = (now - uploadDate) / (1000 * 60 * 60);
+            const views = parseInt(stats.viewCount || 0);
+            const vph = hoursDiff > 0 ? Math.floor(views / hoursDiff) : views;
+
+            // Duration
+            const durSec = parseDuration(content.duration);
+            let durationStr = "";
+            const h = Math.floor(durSec / 3600);
+            const m = Math.floor((durSec % 3600) / 60);
+            const s = durSec % 60;
+            if (h > 0) durationStr += `${h}:`;
+            durationStr += `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+
+            // Clean title slightly
+            const title = snippet.title;
+
+            return {
+                title: title,
+                channel: snippet.channelTitle,
+                stats: subscriberCount,
+                subsFormatted: Number(subscriberCount).toLocaleString(),
+                subsRaw: subscriberCount,
+                date: snippet.publishedAt.split('T')[0],
+                views: views,
+                viewsPerHour: vph,
+                duration: durationStr,
+                durationSec: durSec,
+                link: `https://www.youtube.com/watch?v=${item.id}`,
+                thumbnail: snippet.thumbnails.high ? snippet.thumbnails.high.url : (snippet.thumbnails.medium ? snippet.thumbnails.medium.url : '')
+            };
+        }
+
+        // --- Logic: Hot Trends ---
+        function setTrendPeriod(days) {
+            const end = new Date();
+            const start = new Date();
+            start.setDate(end.getDate() - days);
+
+            document.getElementById('tr-date-end').value = end.toISOString().split('T')[0];
+            document.getElementById('tr-date-start').value = start.toISOString().split('T')[0];
+        }
+
+        async function runTrendSearch() {
+            const key = getApiKey();
+            if (!key) return;
+
+            // Inputs
+            const country = document.getElementById('tr-country').value.trim();
+            const startDate = document.getElementById('tr-date-start').value;
+            const endDate = document.getElementById('tr-date-end').value;
+            const duration = document.getElementById('tr-duration').value;
+            const thumbSize = document.getElementById('tr-thumb-size').value;
+            const minViews = parseInt(document.getElementById('tr-min-views').value);
+            const maxSubs = parseInt(document.getElementById('tr-max-subs').value);
+            const maxResults = document.getElementById('tr-max-results').value;
+            const category = document.getElementById('tr-category').value;
+            const sort = document.getElementById('tr-sort').value; // viewCount usually
+            const order = document.getElementById('tr-order').value; // desc/asc
+            const minVph = parseInt(document.getElementById('tr-min-vph').value);
+
+            showStatus("핫트렌드 검색 중...");
+
+            try {
+                // 1. Build Search Query (This acts as 'Trends' by using viewCount sort + Date Range)
+                // Note: We use q=' ' (space) to match all videos if no specific keyword is intended, 
+                // as omitting q sometimes returns strict/empty results with filters.
+                addQuota(100); // Search cost
+                let searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=%20&maxResults=${maxResults}&key=${key}`;
+
+                if (country) searchUrl += `&regionCode=${country}`;
+
+                // Date Logic: specific start 00:00 to end 23:59
+                if (startDate) {
+                    const sDate = new Date(startDate); // UTC midnight if YYYY-MM-DD
+                    searchUrl += `&publishedAfter=${sDate.toISOString()}`;
+                }
+                if (endDate) {
+                    const eDate = new Date(endDate);
+                    eDate.setHours(23, 59, 59, 999); // End of day
+                    searchUrl += `&publishedBefore=${eDate.toISOString()}`;
+                }
+
+                if (duration && duration !== 'any') searchUrl += `&videoDuration=${duration}`;
+                if (category) searchUrl += `&videoCategoryId=${category}`;
+
+                // Sorting
+                // API supports: date, rating, relevance, title, videoCount, viewCount
+                // Order param (desc/asc) is NOT supported by search().list directly in the way text search engines do. 
+                // YouTube API 'order' param values ARE the sort criteria (e.g. order=viewCount).
+                // It does NOT support 'order=viewCount&sort=asc'. It is always Descending for viewCount/rating/date.
+                // We will simulate ASC if requested by reversing the array later.
+                if (sort) searchUrl += `&order=${sort}`;
+
+                const searchRes = await fetch(searchUrl).then(r => r.json());
+                if (!searchRes.items) throw new Error("API 호출 실패 (Search)");
+                if (searchRes.items.length === 0) {
+                    showStatus("검색 결과가 없습니다.");
+                    return;
+                }
+
+                // 2. Extract IDs
+                const videoIds = searchRes.items.map(item => item.id.videoId).join(',');
+                const channelIds = [...new Set(searchRes.items.map(item => item.snippet.channelId))].join(',');
+
+                // 3. Fetch Video Details (Stats)
+                addQuota(1); // Videos.list
+                const vUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,contentDetails&id=${videoIds}&key=${key}`;
+                const vRes = await fetch(vUrl).then(r => r.json());
+
+                // 4. Fetch Channel Details (Subscribers) - Needed for Max Subs filter
+                let channelMap = {};
+                if (channelIds) {
+                    addQuota(1); // Channels.list
+                    const cUrl = `https://www.googleapis.com/youtube/v3/channels?part=statistics&id=${channelIds}&key=${key}`;
+                    const cRes = await fetch(cUrl).then(r => r.json());
+                    if (cRes.items) {
+                        cRes.items.forEach(ch => {
+                            channelMap[ch.id] = parseInt(ch.statistics.subscriberCount || 0);
+                        });
+                    }
+                }
+
+                // 5. Process
+                let processed = vRes.items.map(item => {
+                    const chId = item.snippet.channelId;
+                    const subs = channelMap[chId] || 0;
+                    return processVideoItem(item, subs);
+                });
+
+                // 6. Filter
+                processed = processed.filter(item => {
+                    if (minViews > 0 && item.views < minViews) return false;
+                    if (minVph > 0 && item.viewsPerHour < minVph) return false;
+                    // Max Subs Logic
+                    if (maxSubs > 0 && item.subsRaw >= maxSubs) return false; // "Limit" usually means "Less than"
+                    return true;
+                });
+
+                // 7. Sort Order (Asc/Desc) - API default is Desc. If Asc requested, reverse.
+                if (order === 'asc') {
+                    processed.reverse();
+                }
+
+                // 8. Thumbnail Size
+                if (thumbSize === 'default') {
+                    processed.forEach(x => x.thumbnail = x.thumbnail.replace('hqdefault', 'default').replace('sddefault', 'default').replace('maxresdefault', 'default'));
+                } else if (thumbSize === 'mq') {
+                    processed.forEach(x => x.thumbnail = x.thumbnail.replace('hqdefault', 'mqdefault').replace('sddefault', 'mqdefault').replace('maxresdefault', 'mqdefault'));
+                }
+
+                renderTable(processed);
+
+            } catch (e) {
+                console.error(e);
+                showStatus(`오류 발생: ${e.message}`);
+            }
+        }
+
+        // --- logic: CSV Export ---
+        function exportToCSV() {
+            if (!currentData || currentData.length === 0) {
+                alert("입력된 데이터가 없습니다.");
+                return;
+            }
+
+            const headers = ["제목", "채널명", "게시일", "조회수", "시간당조회수", "길이", "링크"];
+            const rows = currentData.map(d => [
+                `"${d.title.replace(/"/g, '""')}"`, // escape quotes
+                `"${d.channel}"`,
+                d.date,
+                d.views,
+                d.viewsPerHour,
+                d.duration,
+                d.link
+            ]);
+
+            const csvContent = "\uFEFF" + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", `happy_viewer_export_${new Date().toISOString().slice(0, 10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+
+</html>
